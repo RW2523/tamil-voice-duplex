@@ -1,0 +1,54 @@
+{
+ "results": {
+  "1 both files indexed": "PASS",
+  "1 unsupported file type rejected": "PASS",
+  "2 typed, Tamil file": "10/10",
+  "2 typed, English file": "10/10",
+  "2 typed, declines when absent": "3/3",
+  "2 top source is the right file": "19/20",
+  "2 follow-up question uses the conversation": "PASS",
+  "3 spoken Tamil": "8/9",
+  "4 typed English": "5/5",
+  "4 spoken English": "2/2",
+  "4 answers from Word and PDF uploads": "4/4",
+  "5 test files removed, other documents untouched": "PASS"
+ },
+ "latency": {
+  "typed": [
+   3136.4,
+   1235.3,
+   1216.3,
+   1259.3,
+   1164.2,
+   1172.2,
+   1761.8,
+   1109.1,
+   1339.4,
+   1143.5,
+   1342.3,
+   1414.2,
+   1444.8,
+   1657.0,
+   1307.4,
+   1639.7,
+   1568.8,
+   1535.6,
+   1513.1,
+   1791.9,
+   1110.2,
+   1207.1,
+   1200.0
+  ],
+  "spoken": [
+   1963.7,
+   1688.4,
+   1984.8,
+   1787.8,
+   2076.7,
+   2316.1,
+   2477.6,
+   2164.4,
+   1635.1
+  ]
+ }
+}

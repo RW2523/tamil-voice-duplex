@@ -1,0 +1,18 @@
+[Unit]
+Description=Tamil voice duplex — Indic Parler-TTS voice server (:8220)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/echomind/Desktop/tamil-voice-duplex
+Environment="PARLER_MODEL=ai4bharat/indic-parler-tts"
+Environment="PARLER_PORT=8220"
+ExecStart=/home/echomind/Desktop/tamil-voice-duplex/vendor/parler-env/bin/python scripts/tts_server.py
+# If memory runs short, this goes first — never a neighbouring service.
+OOMScoreAdjust=900
+MemoryMax=14G
+MemorySwapMax=0
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

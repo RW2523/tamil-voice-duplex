@@ -1,0 +1,13 @@
+[Unit]
+Description=Tamil voice duplex — Cloudflare quick tunnel
+After=network-online.target tamil-duplex.service
+Wants=tamil-duplex.service
+
+[Service]
+ExecStart=/home/echomind/Desktop/tamil-voice-duplex/ops/tunnel.sh
+Environment="PORT=8200"
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

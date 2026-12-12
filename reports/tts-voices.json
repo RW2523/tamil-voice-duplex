@@ -1,0 +1,58 @@
+[
+ {
+  "voice": "jaya",
+  "label": "Jaya — warm, conversational (recommended)",
+  "first_audio_ms": 294,
+  "x_realtime": 0.63,
+  "seconds_of_speech": 18.7,
+  "roundtrip_cer_pct": 16.7
+ },
+ {
+  "voice": "jaya-expressive",
+  "label": "Jaya — lively, expressive",
+  "first_audio_ms": 292,
+  "x_realtime": 0.63,
+  "seconds_of_speech": 17.6,
+  "roundtrip_cer_pct": 15.5
+ },
+ {
+  "voice": "jaya-calm",
+  "label": "Jaya — calm, slow",
+  "first_audio_ms": 322,
+  "x_realtime": 0.65,
+  "seconds_of_speech": 21.3,
+  "roundtrip_cer_pct": 16.3
+ },
+ {
+  "voice": "jaya-fast",
+  "label": "Jaya — brisk",
+  "first_audio_ms": 313,
+  "x_realtime": 0.65,
+  "seconds_of_speech": 16.8,
+  "roundtrip_cer_pct": 6.8
+ },
+ {
+  "voice": "kavitha",
+  "label": "Kavitha — clear, neutral",
+  "first_audio_ms": 292,
+  "x_realtime": 0.68,
+  "seconds_of_speech": 26.3,
+  "roundtrip_cer_pct": 15.5
+ },
+ {
+  "voice": "male-generic",
+  "label": "Male voice — experimental (may vary between sentences)",
+  "first_audio_ms": 290,
+  "x_realtime": 0.67,
+  "seconds_of_speech": 26.6,
+  "roundtrip_cer_pct": 20.5
+ },
+ {
+  "voice": "mms",
+  "label": "MMS Tamil — fastest, robotic",
+  "first_audio_ms": 49,
+  "x_realtime": 0.01,
+  "seconds_of_speech": 24.1,
+  "roundtrip_cer_pct": 17.8
+ }
+]

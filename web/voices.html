@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare Tamil voices</title>
+<style>
+  :root { --bg: #0e1113; --panel: #171b1f; --line: #262c32; --text: #e8ecef; --muted: #8b959e; --accent: #5aa2ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.55 system-ui, "Noto Sans Tamil", "Tamil Sangam MN", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  p.sub { color: var(--muted); margin: 0 0 18px; }
+  a { color: var(--accent); }
+  textarea, button, select { font: inherit; color: inherit; }
+  textarea { width: 100%; min-height: 76px; background: var(--panel); border: 1px solid var(--line);
+             border-radius: 10px; padding: 10px 12px; resize: vertical; }
+  .samples { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 18px; }
+  button { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: default; }
+  .voice { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center;
+           background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .voice .name { font-weight: 600; }
+  .voice .stat { grid-column: 1 / -1; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; min-height: 1.4em; }
+  .voice audio { grid-column: 1 / -1; width: 100%; height: 34px; display: none; }
+  .voice.ready audio { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Compare Tamil voices</h1>
+  <p class="sub">Type a sentence, then play it in each voice. <a href="/">Back to the voice agent</a></p>
+  <textarea id="text">வணக்கம்! நான் உங்கள் தமிழ் குரல் உதவியாளர். இன்று உங்களுக்கு என்ன உதவி வேண்டும்?</textarea>
+  <div class="samples" id="samples"></div>
+  <div id="voices"></div>
+  <button id="all">Play all, one after another</button>
+</main>
+<script>
+const SAMPLES = {
+  "Greeting": "வணக்கம்! நான் உங்கள் தமிழ் குரல் உதவியாளர். இன்று உங்களுக்கு என்ன உதவி வேண்டும்?",
+  "Colloquial": "கவலைப்படாதீங்க, எல்லாம் சரியாயிடும். கொஞ்சம் ரிலாக்ஸ் பண்ணிட்டு ஒரு கப் டீ குடிங்க.",
+  "Numbers": "மொத்தம் 2,450 ரூபாய் ஆகும். நாளை காலை 9.30 மணிக்கு டெலிவரி வரும்.",
+  "Long": "மதுரையில் ஜிகர்தண்டா மற்றும் பரோட்டா ரொம்ப பிரபலம், அதனால் அங்கு போகும்போது கண்டிப்பாக இரண்டையும் சாப்பிட்டுப் பாருங்கள்.",
+};
+const $ = id => document.getElementById(id);
+for (const [k, v] of Object.entries(SAMPLES)) {
+  const b = document.createElement("button"); b.textContent = k; b.onclick = () => $("text").value = v; $("samples").appendChild(b);
+}
+async function play(card, id) {
+  const stat = card.querySelector(".stat"), audio = card.querySelector("audio"), btn = card.querySelector("button");
+  btn.disabled = true; stat.textContent = "Generating…";
+  try {
+    const r = await fetch(`/api/tts?voice=${encodeURIComponent(id)}&text=${encodeURIComponent($("text").value)}`);
+    if (!r.ok) throw new Error((await r.json()).error || r.statusText);
+    const secs = +r.headers.get("X-Audio-Seconds"), total = +r.headers.get("X-Total-Ms");
+    stat.textContent = `first audio ${r.headers.get("X-First-Audio-Ms")} ms · ${secs.toFixed(1)} s of speech generated in ${(total / 1000).toFixed(1)} s (${(total / 1000 / secs).toFixed(2)}× real time)`;
+    audio.src = URL.createObjectURL(await r.blob()); card.classList.add("ready");
+    await audio.play().catch(() => {});
+    await new Promise(res => audio.onended = res);
+  } catch (e) { stat.textContent = "Failed: " + e.message; }
+  btn.disabled = false;
+}
+fetch("/api/info").then(r => r.json()).then(info => {
+  for (const v of info.voices) {
+    const card = document.createElement("div"); card.className = "voice"; card.dataset.id = v.id;
+    card.innerHTML = '<div class="name"></div><button>Play</button><div class="stat"></div><audio controls></audio>';
+    card.querySelector(".name").textContent = v.label + (v.id === info.default_voice ? "  · default" : "");
+    card.querySelector("button").onclick = () => play(card, v.id);
+    $("voices").appendChild(card);
+  }
+});
+$("all").onclick = async () => { for (const c of document.querySelectorAll(".voice")) await play(c, c.dataset.id); };
+</script>
+</body>
+</html>

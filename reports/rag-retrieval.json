@@ -1,0 +1,31 @@
+{
+ "BAAI/bge-m3": {
+  "passages": 25,
+  "build_s": 12.8,
+  "search_ms": 7.4,
+  "tamil_file": {
+   "n": 10,
+   "v1": 10,
+   "v3": 10,
+   "h1": 10,
+   "h3": 10
+  },
+  "english_file": {
+   "n": 10,
+   "v1": 10,
+   "v3": 10,
+   "h1": 9,
+   "h3": 10
+  },
+  "misses_hybrid_top3": [],
+  "top_cosine_answerable": [
+   0.456,
+   0.66
+  ],
+  "top_cosine_unanswerable": [
+   0.512,
+   0.525,
+   0.429
+  ]
+ }
+}

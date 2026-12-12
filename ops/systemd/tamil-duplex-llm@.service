@@ -1,0 +1,14 @@
+[Unit]
+Description=Tamil voice duplex — llama.cpp LLM server (%i)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/echomind/Desktop/tamil-voice-duplex
+ExecStart=/home/echomind/Desktop/tamil-voice-duplex/scripts/llm.sh run %i
+# If memory runs short, this goes first — never a neighbouring service.
+OOMScoreAdjust=900
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

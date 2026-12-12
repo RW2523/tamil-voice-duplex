@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>தமிழ் குரல் — Tamil voice agent with documents</title>
+<style>
+  :root {
+    --bg: #0e1113; --panel: #171b1f; --line: #262c32; --text: #e8ecef; --muted: #8b959e;
+    --idle: #5b6670; --listening: #2fbf8f; --thinking: #e0a63a; --speaking: #5aa2ff; --danger: #e5645c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.55 system-ui, "Noto Sans Tamil", "Tamil Sangam MN", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 40px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: .01em; }
+  h1 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+  select, button, input { font: inherit; color: inherit; }
+  .pick { display: flex; gap: 12px; flex-wrap: wrap; }
+  select { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .stage { display: grid; place-items: center; padding: 34px 0 18px; }
+  .orb { --c: var(--idle); width: 148px; height: 148px; border-radius: 50%; border: 0; cursor: pointer;
+         background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 70%, white), var(--c) 60%, color-mix(in srgb, var(--c) 55%, black));
+         box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 45%, transparent); transition: background .25s, transform .12s; }
+  .orb:active { transform: scale(.97); }
+  .orb[data-state=listening] { --c: var(--listening); animation: breathe 2.4s ease-in-out infinite; }
+  .orb[data-state=thinking]  { --c: var(--thinking);  animation: pulse 1s ease-in-out infinite; }
+  .orb[data-state=speaking]  { --c: var(--speaking);  animation: pulse 1.5s ease-in-out infinite; }
+  .orb.hearing { animation: none; box-shadow: 0 0 0 16px color-mix(in srgb, var(--c) 28%, transparent); }
+  @keyframes breathe { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--c) 16%, transparent); } }
+  @keyframes pulse   { 50% { box-shadow: 0 0 0 20px color-mix(in srgb, var(--c) 22%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .orb { animation: none !important; } }
+  .status { margin-top: 16px; color: var(--muted); min-height: 1.6em; text-align: center; }
+  .controls { display: flex; gap: 10px; justify-content: center; margin: 6px 0 22px; flex-wrap: wrap; }
+  button.btn { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+  button.btn:hover { border-color: var(--muted); }
+  button.btn:disabled { opacity: .4; cursor: default; }
+  button.btn.stop { border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); }
+  .log { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+         min-height: 220px; max-height: 46vh; overflow-y: auto; }
+  .turn { margin: 0 0 12px; }
+  .turn .who { font-size: 12px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+  .turn.user .who { color: var(--listening); } .turn.agent .who { color: var(--speaking); }
+  .turn.partial .txt { color: var(--muted); }
+  .turn .cut { color: var(--thinking); font-size: 13px; }
+  .empty { color: var(--muted); }
+  form { display: flex; gap: 8px; margin-top: 12px; }
+  input[type=text] { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button { background: transparent; border: 0; padding: 8px 16px; cursor: pointer; color: var(--muted); }
+  .seg button[aria-pressed=true] { background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 1px var(--muted); border-radius: 999px; }
+  .src { margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .src b { color: var(--text); font-weight: 500; }
+  .kb { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .kb h2 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+  .kb p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .kb ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  .kb li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .kb li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kb li .meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .kb li button { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; padding: 2px 6px; }
+  .kb li button:hover { color: var(--danger); }
+  .kb li .namesbtn { color: var(--speaking); font-size: 13px; white-space: nowrap; }
+  .kb li .namesbtn:hover { color: var(--text); }
+  .gl { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .gl h3 { font-size: 14px; margin: 0 0 4px; font-weight: 600; }
+  .gl .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .gl input[type=text] { flex: 1; min-width: 200px; }
+  .gl table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  .gl td { padding: 3px 6px 3px 0; font-size: 14px; vertical-align: middle; }
+  .gl td.n { color: var(--muted); font-size: 12px; width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .gl td input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; color: inherit; }
+  .gl .scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; }
+  .kb .msg { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 1.3em; }
+  .kb .msg.bad { color: var(--danger); }
+  .metrics { margin-top: 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; display: flex; gap: 14px; flex-wrap: wrap; }
+  .metrics b { color: var(--text); font-weight: 600; }
+  .err { color: var(--danger); margin-top: 10px; min-height: 1.4em; font-size: 14px; }
+  footer { margin-top: 18px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>தமிழ் குரல் <small>Tamil duplex voice agent</small></h1>
+    <span class="pick"><label>Voice <select id="voice"></select></label> <label>LLM <select id="llm"></select></label></span>
+  </header>
+
+  <div class="stage">
+    <button class="orb" id="orb" data-state="idle" aria-label="Start or interrupt"></button>
+    <div class="status" id="status">Tap the orb to start talking — தொடங்க தட்டவும்</div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="interrupt" disabled>✋ Interrupt</button>
+    <button class="btn stop" id="end" disabled>End conversation</button>
+    <button class="btn" id="reset">New topic</button>
+    <span class="seg" role="group" aria-label="Conversation language">
+      <button id="lang-ta" aria-pressed="true">தமிழ்</button><button id="lang-en" aria-pressed="false">English</button>
+    </span>
+  </div>
+
+  <div class="log" id="log"><div class="empty">The conversation will appear here. Speak in the language selected above; you can cut in while it is answering.</div></div>
+
+  <form id="typed">
+    <input type="text" id="text" placeholder="…அல்லது இங்கே தட்டச்சு செய்யலாம் (type instead)" autocomplete="off">
+    <button class="btn" type="submit">Send</button>
+  </form>
+
+  <section class="kb">
+    <h2>Documents <span id="kbcount" style="color:var(--muted);font-weight:400"></span></h2>
+    <p>Add PDF, Word or text files in Tamil or English (scanned PDFs are read by OCR). The agent answers from them, and says so when the answer is not there. Files are shared by everyone using this page. <span id="lockmsg" hidden>Adding, removing and editing need the admin key.</span></p>
+    <input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md" hidden>
+    <button class="btn" id="add">Add files</button>
+    <div class="msg" id="kbmsg"></div>
+    <ul id="doclist"></ul>
+    <div class="gl" id="gl" hidden>
+      <h3>Names in <span id="gl-doc"></span></h3>
+      <p>How each name should be written and spoken in Tamil. The first draft is automatic; correct any that are wrong and save. The agent then uses exactly these spellings.</p>
+      <div class="row">
+        <input type="text" id="gl-title" placeholder="Title and author of the work (helps the automatic spelling)">
+        <button class="btn" id="gl-rebuild">Fill empty ones again</button>
+      </div>
+      <div class="scroll"><table id="gl-table"></table></div>
+      <div class="row"><button class="btn" id="gl-save">Save names</button><button class="btn" id="gl-close">Close</button><span class="msg" id="gl-msg"></span></div>
+    </div>
+  </section>
+
+  <div class="metrics" id="metrics"></div>
+  <div class="err" id="err"></div>
+  <footer id="foot"></footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const LABEL = {
+  idle: "Tap the orb to start talking — தொடங்க தட்டவும்",
+  listening: "Listening… கேட்கிறேன்",
+  thinking: "Thinking… யோசிக்கிறேன்",
+  speaking: "Speaking — just talk to interrupt",
+};
+let ws, ctx, micNode, micStream, gain, state = "idle";
+let pendingHeader = null, nextTime = 0, sources = new Set(), partialEl = null, agentEl = null;
+
+// ---------------------------------------------------------------- websocket
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onmessage = e => (typeof e.data === "string") ? onEvent(JSON.parse(e.data)) : onAudio(e.data);
+  ws.onclose = () => { setState("idle"); $("err").textContent = "Disconnected — reload to reconnect."; };
+}
+const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
+
+function setState(s) {
+  state = s;
+  $("orb").dataset.state = s;
+  $("orb").classList.remove("hearing");
+  $("status").textContent = LABEL[s] || s;
+  $("interrupt").disabled = !(s === "thinking" || s === "speaking");
+  $("end").disabled = s === "idle";
+}
+
+function onEvent(m) {
+  switch (m.type) {
+    case "state": setState(m.state); if (m.state === "listening") agentEl = null; break;
+    case "speech_start": $("orb").classList.add("hearing"); break;
+    case "user_partial": showPartial(m.text); break;
+    case "user_final":
+      $("orb").classList.remove("hearing");
+      if (partialEl) { partialEl.remove(); partialEl = null; }
+      if (m.text) addTurn("user", "You", m.text);
+      break;
+    case "audio": pendingHeader = m; break;
+    case "stop": flushPlayback(); break;
+    case "duck": gain && gain.gain.setTargetAtTime(0.25, ctx.currentTime, 0.03); break;
+    case "unduck": gain && gain.gain.setTargetAtTime(1, ctx.currentTime, 0.05); break;
+    case "barge_in":
+      if (agentEl) { const c = document.createElement("span"); c.className = "cut"; c.textContent = "  — interrupted"; agentEl.appendChild(c); }
+      agentEl = null; break;
+    case "metrics": showMetrics(m); break;
+    case "sources": showSources(m); break;
+    case "lang": setLang(m.name); break;
+    case "llm": $("llm").value = m.name; break;
+    case "voice": $("voice").value = m.name; break;
+    case "error": $("err").textContent = m.message; break;
+  }
+}
+
+// ---------------------------------------------------------------- transcript
+function addTurn(cls, who, text) {
+  const log = $("log");
+  const empty = log.querySelector(".empty"); if (empty) empty.remove();
+  const d = document.createElement("div"); d.className = "turn " + cls;
+  d.innerHTML = '<div class="who"></div><div class="txt"></div>';
+  d.querySelector(".who").textContent = who; d.querySelector(".txt").textContent = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  return d.querySelector(".txt");
+}
+function showPartial(text) {
+  if (!partialEl) { partialEl = addTurn("user partial", "You", text).parentElement; }
+  else partialEl.querySelector(".txt").textContent = text;
+}
+function showSources(m) {
+  if (!m.items.length || !agentEl) return;
+  const seen = new Set(), parts = [];
+  for (const it of m.items) {
+    const key = it.doc + "›" + it.heading; if (seen.has(key)) continue; seen.add(key);
+    parts.push(`<b></b>${it.heading ? " › " : ""}<span></span>`);
+  }
+  const d = document.createElement("div"); d.className = "src";
+  d.innerHTML = "Looked in: " + parts.join(" · ");
+  const items = [...seen].map(k => k.split("›"));
+  d.querySelectorAll("b").forEach((b, i) => b.textContent = items[i][0]);
+  d.querySelectorAll("span").forEach((sp, i) => sp.textContent = items[i][1]);
+  agentEl.parentElement.appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+}
+let lang = "ta";
+function setLang(l) {
+  lang = l;
+  $("lang-ta").setAttribute("aria-pressed", l === "ta"); $("lang-en").setAttribute("aria-pressed", l === "en");
+  $("text").placeholder = l === "en" ? "…or type here" : "…அல்லது இங்கே தட்டச்சு செய்யலாம் (type instead)";
+}
+
+// ---------------------------------------------------------------- documents
+// A request that changes the knowledge base. If the owner has locked it (./run.sh lock), the
+// server answers 401 until the admin key is sent; it is asked for once and kept in this browser.
+let locked = false;
+async function edit(url, opts = {}) {
+  for (let again = 0; ; again++) {
+    const key = localStorage.getItem("adminKey") || "";
+    const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), ...(key ? { "X-Admin-Key": key } : {}) } });
+    if (r.status !== 401) return r;
+    localStorage.removeItem("adminKey");
+    const k = again ? null : prompt("This knowledge base is locked. Enter the admin key to change it:");
+    if (!k || !k.trim()) return r;
+    localStorage.setItem("adminKey", k.trim());
+  }
+}
+const refused = r => r.status === 401 ? "Locked: the admin key is missing or wrong." : r.status === 429 ? "Too many wrong keys. Try again in a minute." : "";
+function renderDocs(d) {
+  $("kbcount").textContent = d.documents.length ? `· ${d.documents.length} file${d.documents.length > 1 ? "s" : ""}, ${d.passages} passages` : "· none yet";
+  const ul = $("doclist"); ul.innerHTML = "";
+  for (const doc of d.documents) {
+    const li = document.createElement("li");
+    li.innerHTML = '<span class="nm"></span><span class="meta"></span><button class="namesbtn" hidden></button><button class="rm" aria-label="Remove file" title="Remove">×</button>';
+    li.querySelector(".nm").textContent = doc.name;
+    li.querySelector(".meta").textContent = `${doc.language === "ta" ? "Tamil" : "English"} · ${doc.passages} passages`;
+    if (doc.language === "en") {
+      const nb = li.querySelector(".namesbtn"); nb.hidden = false;
+      nb.textContent = doc.names_status === "building" ? `Names: working… (${doc.names})` : `Names (${doc.names})`;
+      nb.onclick = () => openGlossary(doc);
+    }
+    if (doc.copy === "none" || doc.copy === "working") {             // a Tamil file: its machine-made English copy
+      const cb = li.querySelector(".namesbtn"); cb.hidden = false;
+      const c = d.copying;
+      cb.disabled = doc.copy === "working";
+      cb.textContent = doc.copy === "working"
+        ? `English copy: ${c.step}${c.total ? ` ${c.done.toLocaleString()} of ${c.total.toLocaleString()}` : ""}…` : "Make English copy";
+      cb.onclick = async () => {
+        const file = doc.name.split(" · ")[0];
+        const n = d.documents.filter(x => x.language === "ta" && x.copy === "none" && x.name.split(" · ")[0] === file).reduce((a, x) => a + x.passages, 0);
+        const mins = Math.max(1, Math.round(n * 0.75 / 60));
+        if (!confirm(`Make an English copy of "${file}"?\n\nThe bot reads English more reliably than literary Tamil. For a Tamil file with no English version here, this gave more right answers in tests; where an English version is already in the list, it gave none. It is a machine translation with mistakes of its own, and the Tamil text stays.\n\nAbout ${mins} minute${mins > 1 ? "s" : ""} in the background. The copy can be removed like any file.`)) return;
+        const r = await edit("/api/docs/" + doc.doc_id + "/english", { method: "POST" });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) { $("kbmsg").className = "msg bad"; $("kbmsg").textContent = refused(r) || out.error || "The copy could not be started."; return; }
+        renderDocs(out); setTimeout(loadDocs, 4000);
+      };
+    }
+    li.querySelector(".rm").onclick = async () => {
+      if (!confirm(`Remove "${doc.name}" from the knowledge base?`)) return;
+      const r = await edit("/api/docs/" + doc.doc_id, { method: "DELETE" });
+      if (refused(r)) { $("kbmsg").className = "msg bad"; $("kbmsg").textContent = refused(r); return; }
+      renderDocs(await r.json());
+    };
+    ul.appendChild(li);
+  }
+}
+const loadDocs = () => fetch("/api/docs").then(r => r.json()).then(d => {
+  renderDocs(d);
+  if (d.working && !following) { showJob(d.working); followJob(d.working.id); }           // an upload still running (page reloaded)
+  if (d.documents.some(x => x.names_status === "building")) setTimeout(loadDocs, 4000);   // drafts still being filled
+  else if (d.copying && d.copying.state === "working") setTimeout(loadDocs, 5000);        // an English copy being made
+  if (d.copying && d.copying.state === "failed" && !following) { $("kbmsg").className = "msg bad"; $("kbmsg").textContent = `English copy of ${d.copying.file}: ${d.copying.error} What was done is kept; press the button to go on.`; }
+});
+
+// ---------------------------------------------------------------- names (glossary)
+let glDoc = null;
+async function openGlossary(doc) {
+  glDoc = doc;
+  const g = await (await fetch("/api/glossary/" + doc.doc_id)).json();
+  $("gl").hidden = false; $("gl-doc").textContent = g.doc; $("gl-title").value = g.title || "";
+  $("gl-msg").textContent = g.status === "building" ? "Automatic spellings are still being filled in…" : `${g.names.length} names`;
+  const t = $("gl-table"); t.innerHTML = "";
+  for (const r of g.names) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<td class="en"></td><td><input type="text" lang="ta" autocomplete="off"></td><td class="n"></td>';
+    tr.querySelector(".en").textContent = r.en; tr.querySelector("input").value = r.ta;
+    tr.querySelector(".n").textContent = r.count ? r.count + "×" : "";
+    t.appendChild(tr);
+  }
+  $("gl").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+$("gl-save").onclick = async () => {
+  const names = {};
+  for (const tr of $("gl-table").rows) names[tr.querySelector(".en").textContent] = tr.querySelector("input").value.trim();
+  const res = await edit("/api/glossary/" + glDoc.doc_id, { method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ names, title: $("gl-title").value.trim() }) });
+  if (refused(res)) { $("gl-msg").textContent = refused(res); return; }
+  const r = await res.json();
+  $("gl-msg").textContent = `Saved ${r.saved} names.`; loadDocs();
+};
+$("gl-rebuild").onclick = async () => {
+  const res = await edit("/api/glossary/" + glDoc.doc_id + "/rebuild", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: $("gl-title").value.trim() }) });
+  if (refused(res)) { $("gl-msg").textContent = refused(res); return; }
+  $("gl-msg").textContent = "Filling in the empty ones; this takes a minute. Reopen Names to see them."; loadDocs();
+};
+$("gl-close").onclick = () => { $("gl").hidden = true; };
+// An upload answers at once with what is finished; a long book goes on in the background
+// and the page asks how it is getting on (a 1,900-page book takes a few minutes).
+const STEP = { reading: "reading the text", cutting: "cutting it into passages", saving: "saving" };
+let following = false;
+function showJob(p) {
+  const msg = $("kbmsg"); msg.className = "msg";
+  if (!p || p.state === "waiting") { msg.textContent = "Waiting for another upload to finish…"; return; }
+  const what = p.step === "embedding" && p.total
+    ? `indexing passage ${p.done.toLocaleString()} of ${p.total.toLocaleString()}`
+    : p.step === "reading" && p.total ? `reading scanned page ${p.done} of ${p.total}` : (STEP[p.step] || "working");
+  msg.textContent = `${p.file}: ${what}…` + (p.step === "reading" ? " A long book takes a few minutes; you can keep talking meanwhile." : "");
+}
+function showResults(d) {
+  const msg = $("kbmsg"), bad = d.results.filter(x => x.error), ok = d.results.filter(x => !x.error);
+  msg.className = "msg" + (bad.length ? " bad" : "");
+  const scans = ok.filter(x => x.ocr_pages);
+  msg.textContent = [ok.length ? `Added ${ok.map(x => `${x.name} (${x.passages} passages)`).join(", ")}.` : "",
+                     scans.length ? "Scanned pages were read by OCR, so a few words may be misread." : "",
+                     ...bad.map(x => `${x.name}: ${x.error}`)].filter(Boolean).join(" ");
+  renderDocs(d);
+}
+async function followJob(id) {
+  if (following) return;
+  following = true; $("add").disabled = true;
+  const msg = $("kbmsg");
+  for (let failed = 0; ;) {
+    await new Promise(ok => setTimeout(ok, 2000));
+    try {
+      const r = await fetch("/api/docs/jobs/" + id);
+      if (r.status === 404) { msg.className = "msg bad"; msg.textContent = "The server restarted during the upload. Add the file again."; break; }
+      const d = await r.json();
+      failed = 0;
+      if (d.done) { showResults(d); break; }
+      showJob(d.progress);
+    } catch (e) {                                   // a dropped connection: the upload itself goes on
+      if (++failed >= 15) { msg.className = "msg bad"; msg.textContent = "Lost contact with the server. Reload the page to see whether the file was added."; break; }
+    }
+  }
+  following = false; $("add").disabled = false; $("files").value = "";
+}
+async function uploadFiles(list) {
+  if (!list.length) return;
+  const msg = $("kbmsg"); msg.className = "msg"; msg.textContent = `Reading ${list.length} file${list.length > 1 ? "s" : ""}…`;
+  $("add").disabled = true;
+  try {
+    if (locked) {                                   // try the key before sending megabytes
+      const may = await edit("/api/admin");
+      if (refused(may)) throw new Error(refused(may));
+    }
+    const fd = new FormData(); for (const f of list) fd.append("files", f);
+    const r = await edit("/api/docs", { method: "POST", body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(refused(r) || d.detail || r.statusText);
+    if (!d.done) { showJob(d.progress); followJob(d.job); return; }
+    showResults(d);
+  } catch (e) { msg.className = "msg bad"; msg.textContent = "Upload failed: " + e.message; }
+  $("add").disabled = false; $("files").value = "";
+}
+
+function showMetrics(m) {
+  const f = v => v == null ? "–" : Math.round(v) + " ms";
+  $("metrics").innerHTML =
+    `<span>speech end → first audio <b>${f(m.speech_end_to_audio_ms)}</b></span>` +
+    `<span>hold ${f(m.hold_ms)}</span><span>ASR ${f(m.asr_ms)}</span>` +
+    (m.search_ms != null ? `<span>search ${f(m.search_ms)}${m.translate_ms != null ? " (incl. translate " + f(m.translate_ms) + ")" : ""}</span>` : "") +
+    `<span>first token ${f(m.first_token_ms)}</span><span>first sentence ${f(m.first_sentence_ms)}</span>` +
+    `<span>${m.llm}</span><span>${m.voice || ""}</span>`;
+}
+
+// ---------------------------------------------------------------- speaker
+function onAudio(buf) {
+  const h = pendingHeader; pendingHeader = null;
+  if (!h || !ctx) return;
+  const pcm = new Int16Array(buf), f32 = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f32[i] = pcm[i] / 32768;
+  const ab = ctx.createBuffer(1, f32.length, h.sr); ab.copyToChannel(f32, 0);
+  const src = ctx.createBufferSource(); src.buffer = ab; src.connect(gain);
+  // A streamed sentence arrives in pieces ("cont"): those join seamlessly; a new
+  // sentence gets a short breath before it.
+  const at = Math.max(ctx.currentTime + 0.03, nextTime + (h.cont ? 0 : 0.12));
+  nextTime = at + ab.duration;
+  sources.add(src);
+  const startTimer = setTimeout(() => {
+    if (!sources.has(src)) return;
+    send({ type: "playback", turn: h.turn, id: h.id, event: "start" });
+    if (h.text) {
+      if (!agentEl) agentEl = addTurn("agent", "Agent", "");
+      agentEl.textContent += (agentEl.textContent ? " " : "") + h.text;
+    }
+    $("log").scrollTop = $("log").scrollHeight;
+  }, Math.max(0, (at - ctx.currentTime) * 1000));
+  src.onended = () => {
+    clearTimeout(startTimer);
+    if (sources.delete(src)) send({ type: "playback", turn: h.turn, id: h.id, event: "end" });
+  };
+  src.start(at);
+}
+function flushPlayback() {
+  for (const s of sources) { try { s.onended = null; s.stop(); } catch (_) {} }
+  sources.clear(); nextTime = 0; pendingHeader = null;
+  if (gain) gain.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+}
+
+// ---------------------------------------------------------------- microphone
+const WORKLET = `
+class Mic16k extends AudioWorkletProcessor {
+  constructor() { super(); this.ratio = sampleRate / 16000; this.pos = 0; this.prev = 0;
+                  this.out = new Int16Array(512); this.n = 0; }
+  process(inputs) {
+    const x = inputs[0][0]; if (!x) return true;
+    // Linear-interpolating resampler to 16 kHz, emitting 512-sample (32 ms) packets.
+    while (this.pos < x.length) {
+      const i = Math.floor(this.pos), frac = this.pos - i;
+      const a = i === 0 ? this.prev : x[i - 1], b = x[i];
+      const v = Math.max(-1, Math.min(1, a + (b - a) * frac));
+      this.out[this.n++] = v * 32767;
+      if (this.n === 512) { this.port.postMessage(this.out.buffer.slice(0)); this.n = 0; }
+      this.pos += this.ratio;
+    }
+    this.pos -= x.length; this.prev = x[x.length - 1];
+    return true;
+  }
+}
+registerProcessor("mic16k", Mic16k);`;
+
+function ensureAudio() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  gain = ctx.createGain(); gain.connect(ctx.destination);
+}
+async function startMic() {
+  ensureAudio(); await ctx.resume();
+  if (micNode) return;
+  if (!navigator.mediaDevices) throw new Error("Microphone needs a secure page: open this via http://localhost or https.");
+  // The browser's echo canceller is what makes voice barge-in possible on speakers
+  // (EchoMind: AVAudioEngine voice processing). The server adds a transcript echo guard on top.
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+  micNode = new AudioWorkletNode(ctx, "mic16k");
+  micNode.port.onmessage = e => { if (ws && ws.readyState === 1) ws.send(e.data); };
+  ctx.createMediaStreamSource(micStream).connect(micNode);
+}
+
+// ---------------------------------------------------------------- controls
+$("orb").onclick = async () => {
+  $("err").textContent = "";
+  if (state === "thinking" || state === "speaking") return send({ type: "interrupt" });
+  if (state === "idle") {
+    try { await startMic(); send({ type: "start" }); }
+    catch (e) { $("err").textContent = e.message || String(e); }
+  }
+};
+$("interrupt").onclick = () => send({ type: "interrupt" });
+$("end").onclick = () => send({ type: "stop" });
+$("reset").onclick = () => { send({ type: "reset" }); $("log").innerHTML = '<div class="empty">New topic.</div>'; agentEl = partialEl = null; };
+$("llm").onchange = e => send({ type: "llm", name: e.target.value });
+$("lang-ta").onclick = () => { setLang("ta"); send({ type: "lang", name: "ta" }); };
+$("lang-en").onclick = () => { setLang("en"); send({ type: "lang", name: "en" }); };
+$("add").onclick = () => $("files").click();
+$("files").onchange = e => uploadFiles([...e.target.files]);
+$("voice").onchange = e => send({ type: "voice", name: e.target.value });
+$("typed").onsubmit = async e => {
+  e.preventDefault();
+  const t = $("text").value.trim(); if (!t) return;
+  ensureAudio(); await ctx.resume();
+  send({ type: "text", text: t }); $("text").value = "";
+};
+
+fetch("/api/info").then(r => r.json()).then(info => {
+  for (const b of info.llms) {
+    const o = document.createElement("option");
+    o.value = b.name; o.textContent = b.label + (b.up ? "" : " (not running)"); o.disabled = !b.up;
+    $("llm").appendChild(o);
+  }
+  $("llm").value = info.default_llm;
+  locked = !!info.locked; $("lockmsg").hidden = !locked;
+  setLang(info.lang || "ta");
+  for (const v of info.voices) {
+    const o = document.createElement("option"); o.value = v.id; o.textContent = v.label; $("voice").appendChild(o);
+  }
+  $("voice").value = info.default_voice;
+  $("foot").innerHTML = `ASR ${info.asr} · end-of-turn hold ${info.hold_ms} ms · <a href="/voices" style="color:inherit">compare voices</a>`;
+});
+loadDocs();
+connect();
+</script>
+</body>
+</html>

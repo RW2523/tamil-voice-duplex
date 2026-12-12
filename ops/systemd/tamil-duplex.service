@@ -1,0 +1,20 @@
+[Unit]
+Description=Tamil voice duplex — speech-to-speech server (FastAPI, :8200)
+After=network-online.target tamil-duplex-llm@agaram-2.5b.service
+Wants=tamil-duplex-llm@agaram-2.5b.service tamil-duplex-llm@sarvam-30b.service
+
+[Service]
+WorkingDirectory=/home/echomind/Desktop/tamil-voice-duplex
+Environment="DUPLEX_HOST=127.0.0.1"
+Environment="DUPLEX_PORT=8200"
+# Every model is already on disk: start without asking huggingface.co (about 36 requests at
+# each start otherwise), so that starting does not depend on the network.
+Environment="HF_HUB_OFFLINE=1"
+ExecStart=/home/echomind/Desktop/tamil-voice-duplex/.venv/bin/python server.py
+OOMScoreAdjust=900
+MemoryMax=16G
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

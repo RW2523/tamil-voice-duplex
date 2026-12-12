@@ -1,0 +1,29 @@
+# Model weights and third-party checkouts (103 GB and 16 GB; scripts/ and ops/ fetch or build them)
+/models/
+/vendor/
+/.venv/
+
+# The live knowledge base, its backups and daily copies: uploaded documents, not source
+/rag_store/
+/rag_store.backup-*/
+/rag_store.snapshots/
+
+# Downloaded or generated test audio (bench_asr.py, asr_names_eval.py and bench_tts.py make it again)
+/data/fleurs_ta/
+/data/asr_names/
+/reports/voices/
+
+# Vectors are rebuilt from the passages in about a minute
+*.npy
+
+# Run-time output
+/logs/
+__pycache__/
+*.pyc
+
+# Never commit keys or local settings
+.env
+.env.*
+admin_key
+*.pem
+*.key
